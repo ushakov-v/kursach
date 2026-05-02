@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "macros.html" import errors_box %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+  <section class="narrow">
+    <div class="breadcrumbs">
+      <a href="{{ url_for('experiments_index') }}">Назад к экспериментам</a>
+      {% if experiment.id %}
+        <span>/</span>
+        <a href="{{ url_for('experiment_show', experiment_id=experiment.id) }}">Результаты</a>
+      {% endif %}
+    </div>
+
+    <div class="page-head compact">
+      <div>
+        <h1>{{ title }}</h1>
+        <p>{{ subtitle }}</p>
+      </div>
+    </div>
+
+    <form action="{{ action }}" method="post" class="card form-card">
+      {{ errors_box(errors, "эксперимент") }}
+
+      <label class="field">
+        <span>Конфигурация атаки</span>
+        <select name="attacks_id" required>
+          <option value="">Выберите конфигурацию атаки</option>
+          {% for attack in attacks %}
+            <option value="{{ attack.id }}" {% if experiment.attacks_id|string == attack.id|string %}selected{% endif %}>
+              {{ attack_type_label(attack.attack_type) }} (A: {{ attack.a|fmt(4) }}, B: {{ attack.b|fmt(4) }})
+            </option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <div class="form-grid">
+        <label class="field">
+          <span>Вероятность однократного обнаружения p(t)</span>
+          <input name="p_single" value="{{ '' if experiment.p_single is none else experiment.p_single }}" placeholder="например 0.8 или 0.43" required>
+        </label>
+        <label class="field">
+          <span>Вероятность появления атаки p(ai)</span>
+          <input name="p_ai" value="{{ '' if experiment.p_ai is none else experiment.p_ai }}" placeholder="например 1.0 или 0.33" required>
+        </label>
+      </div>
+
+      <div class="form-grid">
+        <label class="field">
+          <span>Количество узлов (N)</span>
+          <input type="number" name="n" min="1" max="8" value="{{ '' if experiment.n is none else experiment.n }}" placeholder="например 8" required>
+        </label>
+        <label class="field">
+          <span>Количество тестировщиков (K)</span>
+          <input type="number" name="k" min="1" max="5" value="{{ '' if experiment.k is none else experiment.k }}" placeholder="например 5" required>
+        </label>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary grow" {% if not attacks %}disabled{% endif %}>{{ submit_label }}</button>
+        <a href="{{ url_for('experiments_index') }}" class="btn btn-ghost">Отмена</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}

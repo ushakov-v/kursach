@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Курсовая работа{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  </head>
+  <body>
+    <header class="site-header">
+      <nav class="nav container">
+        <a href="{{ url_for('attacks_index') }}" class="brand">
+          <span class="brand-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0 0c2.5 0 4.5-4 4.5-9S14.5 3 12 3s-4.5 4-4.5 9 2 9 4.5 9Zm-7.8-6.7A18 18 0 0 0 12 16.5c2.8 0 5.6-.8 7.8-2.2M4.2 7.6A12 12 0 0 0 12 10.5c3 0 5.7-1.1 7.8-2.9" />
+            </svg>
+          </span>
+          <span>Курсовая работа</span>
+        </a>
+
+        <div class="nav-links">
+          <a href="{{ url_for('attacks_index') }}">Атаки</a>
+          <a href="{{ url_for('experiments_index') }}">Эксперименты</a>
+        </div>
+
+        <div class="nav-actions">
+          <a href="{{ url_for('attack_new') }}" class="btn btn-primary">Новая атака</a>
+          <a href="{{ url_for('experiment_new') }}" class="btn btn-secondary">Новый эксперимент</a>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container main">
+      {% with messages = get_flashed_messages() %}
+        {% if messages %}
+          {% for message in messages %}
+            <div class="flash">{{ message }}</div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+
+    <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/charts3d.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/heatmaps.js') }}"></script>
+  </body>
+</html>

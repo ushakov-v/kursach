@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "macros.html" import chart3d, heatmap %}
+
+{% block title %}Конфигурации атак{% endblock %}
+
+{% block content %}
+  <section class="page-head">
+    <div>
+      <h1>Конфигурации атак</h1>
+      <p>Управляйте настройками и параметрами для экспериментов по безопасности.</p>
+    </div>
+    <a href="{{ url_for('attack_new') }}" class="btn btn-primary btn-with-icon">
+      <span>+</span>
+      Создать атаку
+    </a>
+  </section>
+
+  <section class="card section-card">
+    <h2>3D-поверхность профилей атак для варианта {{ STUDENT_INDEX }}</h2>
+    <p>График построен по вариантам {{ assignment.attack_variants|join(", ") }}: по оси X идет время t, по оси глубины - вариант атаки, по высоте - вероятность pA(t).</p>
+    {{ chart3d(variant_attack_surface, "500px") }}
+  </section>
+
+  <section class="card section-card">
+    <h2>Тепловая карта профилей атак</h2>
+    <p>Карта показывает, на каких шагах времени вероятность атаки становится выше для линейных и экспоненциальных профилей варианта {{ STUDENT_INDEX }}.</p>
+    {{ heatmap(variant_attack_heatmap, "430px") }}
+  </section>
+
+  {% if attacks %}
+    <section class="card-grid">
+      {% for attack in attacks %}
+        <article class="card attack-card">
+          <span class="badge badge-indigo">{{ attack_type_label(attack.attack_type) }}</span>
+          <h2>Конфигурация атаки</h2>
+          <div class="mini-grid">
+            <div class="metric-tile">
+              <span>Параметр A</span>
+              <strong>{{ attack.a|fmt(4) }}</strong>
+            </div>
+            <div class="metric-tile">
+              <span>Параметр B</span>
+              <strong>{{ attack.b|fmt(4) }}</strong>
+            </div>
+          </div>
+          <div class="card-actions">
+            <a href="{{ url_for('attack_show', attack_id=attack.id) }}" class="link-action">Подробнее</a>
+            <a href="{{ url_for('attack_edit', attack_id=attack.id) }}" class="icon-action" title="Редактировать">✎</a>
+          </div>
+        </article>
+      {% endfor %}
+    </section>
+  {% else %}
+    <section class="empty-state">
+      <div class="empty-icon">!</div>
+      <h2>Атаки не найдены</h2>
+      <p>Начните с создания первой конфигурации атаки.</p>
+      <a href="{{ url_for('attack_new') }}" class="btn btn-primary">Создать первую атаку</a>
+    </section>
+  {% endif %}
+{% endblock %}

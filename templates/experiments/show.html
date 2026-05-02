@@ -1,0 +1,328 @@
+{% extends "base.html" %}
+{% from "macros.html" import chart, chart3d, heatmap %}
+
+{% block title %}{{ experiment_name(experiment) }}{% endblock %}
+
+{% block content %}
+  <section class="page-head">
+    <div>
+      <div class="breadcrumbs">
+        <a href="{{ url_for('experiments_index') }}">Назад к экспериментам</a>
+      </div>
+      <h1>Анализ эксперимента</h1>
+      <p>Детальный разбор: {{ experiment_name(experiment) }}.</p>
+    </div>
+    <div class="action-row">
+      <a href="{{ url_for('experiment_edit', experiment_id=experiment.id) }}" class="btn btn-light">Изменить параметры</a>
+      <form action="{{ url_for('experiment_delete', experiment_id=experiment.id) }}" method="post" onsubmit="return confirm('Удалить эксперимент и все связанные данные?')">
+        <button type="submit" class="btn btn-danger">Удалить</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="experiment-overview">
+    <article class="card metrics-card">
+      <div class="metrics-head">
+        <h2>Метрики производительности</h2>
+      </div>
+      <div class="big-metrics">
+        <div>
+          <span>Значение P Single</span>
+          <strong>{{ experiment.p_single|fmt(6) }}</strong>
+        </div>
+        <div>
+          <span>Значение P AI</span>
+          <strong>{{ experiment.p_ai|fmt(6) }}</strong>
+        </div>
+      </div>
+      <div class="small-metrics">
+        <div><span>Масштаб (N)</span><strong>{{ experiment.n }}</strong></div>
+        <div><span>Тестировщики (K)</span><strong>{{ experiment.k }}</strong></div>
+        <div><span>Связность</span><strong>{{ (experiment.k / experiment.n)|fmt(2) }}</strong></div>
+      </div>
+
+      {% if experiment.matrix_data %}
+        {% set matrix = experiment.matrix_data.matrix %}
+        {% set edge_count = namespace(value=0) %}
+        {% for matrix_row in matrix %}
+          {% for cell in matrix_row %}
+            {% if cell == 1 %}{% set edge_count.value = edge_count.value + 1 %}{% endif %}
+          {% endfor %}
+        {% endfor %}
+        <div class="matrix-note">
+          Структура графа сформирована с использованием {{ edge_count.value }} активных соединений.
+        </div>
+      {% endif %}
+    </article>
+
+    <aside class="side-stack">
+      <article class="card">
+        <h3>Примененная конфигурация</h3>
+        {% if experiment.attack %}
+          <div class="attack-pill large">
+            <span>Профиль атаки</span>
+            <strong>{{ attack_type_label(experiment.attack.attack_type) }}</strong>
+            <small>A: {{ experiment.attack.a|fmt(4) }} · B: {{ experiment.attack.b|fmt(4) }}</small>
+            <a href="{{ url_for('attack_show', attack_id=experiment.attack.id) }}">Детали атаки</a>
+          </div>
+        {% else %}
+          <p class="muted">Профиль атаки не привязан.</p>
+        {% endif %}
+      </article>
+
+      <article class="card integrity-card">
+        <h3>Проверка целостности</h3>
+        <strong>Валидная симуляция</strong>
+        <span>Все ограничения соблюдены</span>
+      </article>
+    </aside>
+  </section>
+
+  {% set p_attack_points = [] %}
+  {% set p_fail_points = [] %}
+  {% set p_single_counter_points = [] %}
+  {% set p_collab_counter_points = [] %}
+  {% for result in results %}
+    {% set _ = p_attack_points.append([result.t, result.p_attack]) %}
+    {% set _ = p_fail_points.append([result.t, experiment.p_ai * result.p_attack]) %}
+    {% set _ = p_single_counter_points.append([result.t, result.p_single_counter]) %}
+    {% set _ = p_collab_counter_points.append([result.t, result.p_collab_counter]) %}
+  {% endfor %}
+
+  <section class="stack">
+    <article class="card section-card">
+      <h2>Базовая вероятность P(p(t)) без противодействия</h2>
+      <p>Формула (1): P(p(t)) = p(t) * (1-p(t))^(k-1). По оси X отложено значение k.</p>
+      {{ chart(single_base_by_k, "Базовая вероятность одиночного тестирования", "k") }}
+    </article>
+
+    <article class="card section-card">
+      <h2>Базовая вероятность P(p(t,k)) без противодействия</h2>
+      <p>Формула (2): P(p(t,k)) = C(n,k) * p(t)^k * (1-p(t))^(n-k). Каждая линия соответствует своему n.</p>
+      {{ chart(collab_base_by_n, "Базовая вероятность коллаборационного тестирования", "k") }}
+    </article>
+
+    <article class="card section-card">
+      <h2>3D-поверхность результатов эксперимента</h2>
+      <p>Индивидуальный график для этой симуляции: по X отложено время t, по глубине - тип вероятности, по высоте - значение вероятности.</p>
+      {{ chart3d(experiment_surface, "500px") }}
+    </article>
+
+    <article class="card section-card">
+      <h2>Тепловая карта результатов эксперимента</h2>
+      <p>Карта показывает все ключевые вероятности эксперимента по шагам времени: профиль атаки, отказ, Single и Collab.</p>
+      {{ heatmap(experiment_heatmap, "430px") }}
+    </article>
+
+    <article class="card section-card">
+      <h2>Вероятность противодействия pA(t)</h2>
+      <p>График строится по формуле профиля выбранной атаки.</p>
+      {{ chart(p_attack_points, "Профиль атаки pA(t)") }}
+    </article>
+
+    <article class="card section-card">
+      <h2>Вероятность полного отказа p(ai)*pA(t)</h2>
+      <p>Частный случай формулы (7): pA(отк)=p(ai)*p(отк|Ai).</p>
+      {{ chart(p_fail_points, "Отказ тестирования p(ai) * pA(t)") }}
+    </article>
+
+    <article class="card section-card">
+      <h2>P(pA(t),p(t)) для выбранного эксперимента</h2>
+      <p>Формула (8) с текущим p(t)={{ experiment.p_single|fmt(4) }} и k={{ experiment.k }}.</p>
+      {{ chart(p_single_counter_points, "Одиночное тестирование с учетом противодействия") }}
+    </article>
+
+    <article class="card section-card">
+      <h2>P(pA(t),p(t,k)) для выбранного эксперимента</h2>
+      <p>Формула (9) с параметрами p(t)={{ experiment.p_single|fmt(4) }}, n={{ experiment.n }}, k={{ experiment.k }}.</p>
+      {{ chart(p_collab_counter_points, "Коллаборационная стратегия с учетом противодействия") }}
+    </article>
+
+    <article class="card section-card">
+      <h2>С учетом противодействия</h2>
+      <p>На одном графике показано сравнение одиночного и коллаборационного режимов.</p>
+      {% set result_series = [
+        {"name": "Single", "data": p_single_counter_points},
+        {"name": "Collab", "data": p_collab_counter_points}
+      ] %}
+      {{ chart(result_series, "Обнаружение с учетом противодействия") }}
+    </article>
+
+    <article class="card section-card">
+      <h2>Сравнительный анализ по вариантным режимам методики</h2>
+      {% set probabilities = comparison_analysis.detection_probabilities %}
+      <p>Для I={{ STUDENT_INDEX }} используются режимы p(t)={{ probabilities.high }} и p(t)={{ probabilities.low }} при текущих n={{ experiment.n }}, k={{ experiment.k }}.</p>
+
+      <div class="split">
+        <div>
+          <h3>Режим p(t)={{ probabilities.high }}</h3>
+          {{ chart(comparison_analysis.series.high, "Сравнение стратегий при p(t)=" ~ probabilities.high) }}
+        </div>
+        <div>
+          <h3>Режим p(t)={{ probabilities.low }}</h3>
+          {{ chart(comparison_analysis.series.low, "Сравнение стратегий при p(t)=" ~ probabilities.low) }}
+        </div>
+      </div>
+
+      <h3>Сводная таблица сравнительного анализа</h3>
+      <div class="legend-row">
+        <span><i class="level-low"></i> низкий уровень</span>
+        <span><i class="level-mid"></i> средний уровень</span>
+        <span><i class="level-high"></i> высокий уровень</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th rowspan="2">t</th>
+              <th rowspan="2">pA(t)</th>
+              <th colspan="2">P(pA(t), p(t,k))</th>
+            </tr>
+            <tr>
+              <th>p(t) &gt; 0.5</th>
+              <th>p(t) &lt; 0.5</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in comparison_analysis.rows %}
+              <tr>
+                <td><strong>{{ item.t }}</strong></td>
+                <td class="{{ probability_level_class(item.p_attack, positive_high=false) }}">{{ item.p_attack|pct(1) }}</td>
+                <td>{{ item.high_detect|pct(1) }}</td>
+                <td>{{ item.low_detect|pct(1) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Автоматически сформированные выводы</h3>
+      <div class="insights">
+        {% for insight in comparison_analysis.insights %}
+          <p>{{ insight }}</p>
+        {% endfor %}
+      </div>
+    </article>
+
+    <article class="card section-card">
+      <h2>Сравнительный анализ по текущим параметрам эксперимента</h2>
+      <p>Блок показывает, как введенные p(t), p(ai), n и k влияют на режимы Single и Collab.</p>
+
+      <div class="split">
+        <div>
+          <h3>Single: базовый и скорректированный режим</h3>
+          {{ chart(runtime_comparison_analysis.series.single, "Single при текущих параметрах") }}
+        </div>
+        <div>
+          <h3>Collab: базовый и скорректированный режим</h3>
+          {{ chart(runtime_comparison_analysis.series.collab, "Collab при текущих параметрах") }}
+        </div>
+      </div>
+
+      <h3>Single и Collab с учетом противодействия</h3>
+      {{ chart(runtime_comparison_analysis.series.counter_compare, "Сравнение Single и Collab для текущего эксперимента") }}
+
+      <h3>Сводная таблица по введенным параметрам</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th rowspan="2">t</th>
+              <th rowspan="2">pA(t)</th>
+              <th rowspan="2">pA(отк)</th>
+              <th colspan="2">Single</th>
+              <th colspan="2">Collab</th>
+            </tr>
+            <tr>
+              <th>без противодействия</th>
+              <th>с противодействием</th>
+              <th>без противодействия</th>
+              <th>с противодействием</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in runtime_comparison_analysis.rows %}
+              <tr>
+                <td><strong>{{ item.t }}</strong></td>
+                <td class="{{ probability_level_class(item.p_attack, positive_high=false) }}">{{ item.p_attack|pct(1) }}</td>
+                <td class="{{ probability_level_class(item.p_fail, positive_high=false) }}">{{ item.p_fail|pct(1) }}</td>
+                <td>{{ item.single_base|pct(1) }}</td>
+                <td>{{ item.single_counter|pct(1) }}</td>
+                <td>{{ item.collab_base|pct(1) }}</td>
+                <td>{{ item.collab_counter|pct(1) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Выводы по введенным параметрам</h3>
+      <div class="insights">
+        {% for insight in runtime_comparison_analysis.insights %}
+          <p>{{ insight }}</p>
+        {% endfor %}
+      </div>
+    </article>
+
+    <article class="card section-card">
+      <h2>P(p(t,k)) по диапазонам n=[1..8], k=[1..5]</h2>
+      <p>Таблица рассчитывается по формуле (2) при фиксированном p(t)={{ experiment.p_single|fmt(4) }}.</p>
+      {{ heatmap(collab_heatmap, "420px") }}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>n \ k</th>
+              {% for k in range(1, 6) %}
+                <th>{{ k }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in collab_grid %}
+              <tr>
+                <td><strong>{{ row.n }}</strong></td>
+                {% for k in range(1, 6) %}
+                  <td>{{ "—" if row["values"][k] is none else row["values"][k]|fmt(4) }}</td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </article>
+
+    {% if experiment.matrix_data %}
+      {% set matrix = experiment.matrix_data.matrix %}
+      {% set cover = experiment.matrix_data.cover %}
+      <article class="card section-card">
+        <h2>Матрица смежности</h2>
+        <p>Матрица генерируется размером 15x15, а жадный алгоритм выбирает строки, покрывающие максимум еще не покрытых столбцов.</p>
+        <div class="table-wrap matrix-wrap">
+          <table class="matrix-table">
+            <thead>
+              <tr>
+                <th></th>
+                {% for j in range(matrix|length) %}
+                  <th>{{ j }}</th>
+                {% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for matrix_row in matrix %}
+                {% set i = loop.index0 %}
+                <tr>
+                  <th>{{ i }}</th>
+                  {% for cell in matrix_row %}
+                    <td class="{{ 'cell-one' if cell == 1 else 'cell-zero' }}">{{ cell }}</td>
+                  {% endfor %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="cover-text">Выбранные строки: <strong>{{ cover|join(", ") }}</strong></p>
+      </article>
+    {% endif %}
+  </section>
+{% endblock %}

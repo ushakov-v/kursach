@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "macros.html" import errors_box %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+  <section class="narrow">
+    <div class="breadcrumbs">
+      <a href="{{ url_for('attacks_index') }}">Назад к списку</a>
+      {% if attack.id %}
+        <span>/</span>
+        <a href="{{ url_for('attack_show', attack_id=attack.id) }}">Текущая конфигурация</a>
+      {% endif %}
+    </div>
+
+    <div class="page-head compact">
+      <div>
+        <h1>{{ title }}</h1>
+        <p>{{ subtitle }}</p>
+      </div>
+    </div>
+
+    <form action="{{ action }}" method="post" class="card form-card">
+      {{ errors_box(errors, "атаку") }}
+
+      <label class="field">
+        <span>Тип атаки</span>
+        <select name="attack_type" required>
+          <option value="linear" {% if attack.attack_type == "linear" %}selected{% endif %}>Линейная</option>
+          <option value="exponential" {% if attack.attack_type == "exponential" %}selected{% endif %}>Экспоненциальная</option>
+        </select>
+      </label>
+
+      <div class="form-grid">
+        <label class="field">
+          <span>Параметр A</span>
+          <input name="a" value="{{ '' if attack.a is none else attack.a }}" placeholder="например 0.5" required>
+        </label>
+        <label class="field">
+          <span>Параметр B</span>
+          <input name="b" value="{{ '' if attack.b is none else attack.b }}" placeholder="например 1.2" required>
+        </label>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary grow">{{ submit_label }}</button>
+        <a href="{{ url_for('attacks_index') }}" class="btn btn-ghost">Отмена</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}

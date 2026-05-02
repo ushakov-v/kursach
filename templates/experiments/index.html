@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% from "macros.html" import chart3d, heatmap %}
+
+{% block title %}Активные эксперименты{% endblock %}
+
+{% block content %}
+  <section class="page-head">
+    <div>
+      <h1>Активные эксперименты</h1>
+      <p>Мониторинг и управление текущими симуляциями безопасности на графах.</p>
+    </div>
+    <a href="{{ url_for('experiment_new') }}" class="btn btn-primary btn-with-icon">
+      <span>+</span>
+      Запустить эксперимент
+    </a>
+  </section>
+
+
+  <section class="summary-grid">
+    <article class="summary-card">
+      <span>Всего запусков</span>
+      <strong>{{ experiments|length }}</strong>
+    </article>
+    <article class="summary-card">
+      <span>Ср. узлов (N)</span>
+      <strong>{{ avg_n }}</strong>
+    </article>
+    <article class="summary-card">
+      <span>Ср. связность</span>
+      <strong>{{ avg_connectivity|fmt(1) }}</strong>
+    </article>
+  </section>
+
+  <section class="split">
+    <article class="card section-card">
+      <h2>3D-поверхность P(p(t,k)) при p(t)=0.85</h2>
+      <p>Для варианта {{ STUDENT_INDEX }} это режим p(t)&gt;0.5. По X отложено k, по глубине - n, по высоте - вероятность коллаборационного обнаружения.</p>
+      {{ chart3d(detection_surface_high, "480px") }}
+    </article>
+    <article class="card section-card">
+      <h2>3D-поверхность P(p(t,k)) при p(t)=0.43</h2>
+      <p>Для варианта {{ STUDENT_INDEX }} это режим p(t)&lt;0.5. График помогает сравнить форму поверхности при меньшей вероятности однократного обнаружения.</p>
+      {{ chart3d(detection_surface_low, "480px") }}
+    </article>
+  </section>
+
+  <section class="split">
+    <article class="card section-card">
+      <h2>Тепловая карта P(p(t,k)) при p(t)=0.85</h2>
+      <p>Цветовая шкала показывает, какие сочетания n и k дают максимальную вероятность коллаборационного обнаружения.</p>
+      {{ heatmap(detection_heatmap_high, "420px") }}
+    </article>
+    <article class="card section-card">
+      <h2>Тепловая карта P(p(t,k)) при p(t)=0.43</h2>
+      <p>Карта нужна для быстрого сравнения с режимом p(t)&gt;0.5 и выявления слабых областей конфигурации.</p>
+      {{ heatmap(detection_heatmap_low, "420px") }}
+    </article>
+  </section>
+
+  {% if experiments %}
+    <section class="card-grid">
+      {% for experiment in experiments %}
+        <article class="card experiment-card">
+          <span class="badge badge-muted">ID: #{{ experiment.id }}</span>
+          <div class="status-row">
+            <h2>{{ experiment_name(experiment) }}</h2>
+            <span class="status-dot"></span>
+            <small>Завершено</small>
+          </div>
+
+          <div class="mini-grid">
+            <div class="metric-tile">
+              <span>P Single</span>
+              <strong class="accent">{{ experiment.p_single|fmt(4) }}</strong>
+            </div>
+            <div class="metric-tile">
+              <span>P AI</span>
+              <strong class="accent">{{ experiment.p_ai|fmt(4) }}</strong>
+            </div>
+            <div class="metric-tile">
+              <span>Узлы (N)</span>
+              <strong>{{ experiment.n }}</strong>
+            </div>
+            <div class="metric-tile">
+              <span>Тестировщики (K)</span>
+              <strong>{{ experiment.k }}</strong>
+            </div>
+          </div>
+
+          <div class="attack-pill">
+            <span>Тип атаки</span>
+            <strong>{{ attack_type_label(experiment.attack_type) }}</strong>
+          </div>
+
+          <div class="card-actions">
+            <a href="{{ url_for('experiment_show', experiment_id=experiment.id) }}" class="link-action">Анализ результатов</a>
+            <a href="{{ url_for('experiment_edit', experiment_id=experiment.id) }}" class="icon-action" title="Настроить">✎</a>
+          </div>
+        </article>
+      {% endfor %}
+    </section>
+  {% else %}
+    <section class="empty-state">
+      <div class="empty-icon">∅</div>
+      <h2>Эксперименты не запущены</h2>
+      <p>Запустите первую симуляцию, чтобы начать сбор данных.</p>
+      <a href="{{ url_for('experiment_new') }}" class="btn btn-primary">Запустить первый эксперимент</a>
+    </section>
+  {% endif %}
+{% endblock %}

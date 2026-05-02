@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% from "macros.html" import chart, chart3d, heatmap %}
+
+{% block title %}Атака #{{ attack.id }}{% endblock %}
+
+{% block content %}
+  <section class="page-head">
+    <div>
+      <div class="breadcrumbs">
+        <a href="{{ url_for('attacks_index') }}">Назад ко всему списку атак</a>
+      </div>
+      <h1>Атака</h1>
+    </div>
+    <div class="action-row">
+      <a href="{{ url_for('attack_edit', attack_id=attack.id) }}" class="btn btn-light">Редактировать</a>
+      <form action="{{ url_for('attack_delete', attack_id=attack.id) }}" method="post" onsubmit="return confirm('Удалить эту конфигурацию и связанные эксперименты?')">
+        <button class="btn btn-danger" type="submit">Удалить</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="hero-card">
+    <div class="hero-top">
+      <div>
+        <span>Тип конфигурации</span>
+        <h2>{{ attack_type_label(attack.attack_type) }}</h2>
+      </div>
+      <div class="shield-icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3 20 6v6c0 5-3.4 8.5-8 9-4.6-.5-8-4-8-9V6l8-3Zm-3 9 2 2 4-5" />
+        </svg>
+      </div>
+    </div>
+    <div class="hero-body">
+      <div>
+        <h3>Установленные параметры</h3>
+        <div class="metric-list">
+          <div><span>Параметр A</span><strong>{{ attack.a|fmt(4) }}</strong></div>
+          <div><span>Параметр B</span><strong>{{ attack.b|fmt(4) }}</strong></div>
+        </div>
+      </div>
+      <div class="formula-panel">
+        <h3>Формула профиля</h3>
+        <code>{{ "pA(t) = a * t + b" if attack.attack_type == "linear" else "pA(t) = 1 - a * exp(-b * t)" }}</code>
+        <p>Страница показывает динамику атаки и справочные методические графики без параметров эксперимента p(t), p(ai), n, k.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="stack">
+    <article class="card section-card">
+      <h2>Динамика выбранной атаки</h2>
+      <p>График рассчитывается по выбранной формуле профиля атаки.</p>
+      {{ chart(failure_series, "Выбранная атака pA(t)") }}
+    </article>
+
+    <article class="card section-card">
+      <h2>Эталонные профили отказа</h2>
+      <p>Справочные кривые Лин_Н/С/В и Exp_Н/С/В из методических указаний при p(ai)=1.0.</p>
+      {{ chart(reference_failure_series, "Классификация ситуаций обнаружения отказов") }}
+    </article>
+
+    <article class="card section-card">
+      <h2>Сравнение типов атак при p(ai)=0.33</h2>
+      <p>Средневзвешенная динамика отказов для линейных и экспоненциальных атак.</p>
+      {% set weighted_series = [
+        {"name": "Линейные", "data": weighted_failure_by_type.linear},
+        {"name": "Экспоненциальные", "data": weighted_failure_by_type.exponential}
+      ] %}
+      {{ chart(weighted_series, "Агрегированные профили по типам атак") }}
+    </article>
+
+    <article class="card section-card">
+      <h2>Индивидуальные варианты по методичке</h2>
+      <p>Для студента с номером I={{ STUDENT_INDEX }} используются варианты {{ assignment.attack_variants|join(", ") }}, а для таблицы 2 - режимы p(t)&gt;0.5 = {{ assignment.detection_probabilities.high }} и p(t)&lt;0.5 = {{ assignment.detection_probabilities.low }}.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Вариант</th>
+              <th>Экспоненциальная a</th>
+              <th>Экспоненциальная b</th>
+              <th>Линейная a</th>
+              <th>Линейная b</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for variant_number in assignment.attack_variants %}
+              {% set variant = ATTACK_VARIANTS[variant_number] %}
+              <tr>
+                <td><strong>{{ variant_number }}</strong></td>
+                <td>{{ variant.exponential.a }}</td>
+                <td>{{ variant.exponential.b }}</td>
+                <td>{{ variant.linear.a }}</td>
+                <td>{{ variant.linear.b }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="split">
+        <div>
+          <h3>Линейные профили вариантов {{ assignment.attack_variants|join(", ") }}</h3>
+          {{ chart(variant_linear_series, "Линейные варианты " ~ assignment.attack_variants|join(", ")) }}
+        </div>
+        <div>
+          <h3>Экспоненциальные профили вариантов {{ assignment.attack_variants|join(", ") }}</h3>
+          {{ chart(variant_exponential_series, "Экспоненциальные варианты " ~ assignment.attack_variants|join(", ")) }}
+        </div>
+      </div>
+    </article>
+
+    <article class="card section-card">
+      <h2>3D-поверхность выбранной атаки</h2>
+      <p>Индивидуальный график для этой конфигурации: по X отложено время t, по глубине - p(ai), по высоте - p(ai)*pA(t).</p>
+      {{ chart3d(attack_surface, "500px") }}
+    </article>
+
+    <article class="card section-card">
+      <h2>Тепловая карта выбранной атаки</h2>
+      <p>Здесь та же зависимость p(ai)*pA(t) показана цветом: темные области соответствуют низкому риску отказа, яркие - высокому.</p>
+      {{ heatmap(attack_heatmap, "420px") }}
+    </article>
+
+    <article class="card section-card">
+      <h2>Таблица 1. Классификация ситуаций обнаружения отказов</h2>
+      <p>Цветовая маркировка: низкий уровень при 0 <= pA(t) < 0.4, средний при 0.4 <= pA(t) < 0.7, высокий при 0.7 <= pA(t) <= 1.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>t</th>
+              <th>Лин_Н</th>
+              <th>Лин_С</th>
+              <th>Лин_В</th>
+              <th>Exp_Н</th>
+              <th>Exp_С</th>
+              <th>Exp_В</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in classification_table %}
+              <tr>
+                <td><strong>{{ row.t }}</strong></td>
+                <td class="{{ row.lin_n_meta.color_class }}">{{ row.lin_n|fmt(2) }}</td>
+                <td class="{{ row.lin_s_meta.color_class }}">{{ row.lin_s|fmt(2) }}</td>
+                <td class="{{ row.lin_v_meta.color_class }}">{{ row.lin_v|fmt(2) }}</td>
+                <td class="{{ row.exp_n_meta.color_class }}">{{ row.exp_n|fmt(2) }}</td>
+                <td class="{{ row.exp_s_meta.color_class }}">{{ row.exp_s|fmt(2) }}</td>
+                <td class="{{ row.exp_v_meta.color_class }}">{{ row.exp_v|fmt(2) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </article>
+  </section>
+{% endblock %}

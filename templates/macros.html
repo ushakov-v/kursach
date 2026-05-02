@@ -1,0 +1,75 @@
+{% macro notation_chip(symbol) %}
+  {% set label = notation_label(symbol) %}
+  {% if label %}
+    <span><strong>{{ symbol }}</strong> - {{ label }}</span>
+  {% endif %}
+{% endmacro %}
+
+{% macro chart(series, title, xtitle="t", ytitle="P", height="420px", points=false) %}
+  <div class="chart-shell" style="height: {{ height }}">
+    <canvas
+      class="js-line-chart"
+      role="img"
+      aria-label="{{ title }}"
+      data-config='{{ chart_config(series, title=title, xtitle=xtitle, ytitle=ytitle, points=points)|tojson }}'
+    ></canvas>
+  </div>
+  <div class="chart-notation">
+    <strong>Условные обозначения:</strong>
+    {{ notation_chip(xtitle) }}
+    {{ notation_chip(ytitle) }}
+  </div>
+{% endmacro %}
+
+{% macro chart3d(config, height="500px") %}
+  <div class="surface3d-shell" style="height: {{ height }}">
+    <canvas
+      class="js-surface-chart"
+      role="img"
+      aria-label="{{ config.title }}"
+      data-config='{{ config|tojson }}'
+    ></canvas>
+  </div>
+  <div class="chart-notation">
+    <strong>Условные обозначения:</strong>
+    {{ notation_chip(config.xTitle) }}
+    {{ notation_chip(config.yTitle) }}
+    {{ notation_chip(config.zTitle) }}
+    {% for label in config.zLabels %}
+      {{ notation_chip(label) }}
+    {% endfor %}
+  </div>
+{% endmacro %}
+
+{% macro heatmap(config, height="440px") %}
+  <div class="heatmap-shell" style="height: {{ height }}">
+    <canvas
+      class="js-heatmap-chart"
+      role="img"
+      aria-label="{{ config.title }}"
+      data-config='{{ config|tojson }}'
+    ></canvas>
+  </div>
+  <div class="chart-notation">
+    <strong>Условные обозначения:</strong>
+    {{ notation_chip(config.xTitle) }}
+    {{ notation_chip(config.yTitle) }}
+    {{ notation_chip(config.valueTitle) }}
+    {% for label in config.yLabels %}
+      {{ notation_chip(label) }}
+    {% endfor %}
+  </div>
+{% endmacro %}
+
+{% macro errors_box(errors, entity) %}
+  {% if errors %}
+    <div class="alert alert-error">
+      <strong>Не удалось сохранить {{ entity }}.</strong>
+      <ul>
+        {% for error in errors %}
+          <li>{{ error }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+{% endmacro %}
